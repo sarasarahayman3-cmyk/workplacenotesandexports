@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Work Notes - د. سارة أيمن</title>
+    
+    <!-- تحميل مكتبة Tailwind CSS للتصميم -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- تحميل React و ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- تحميل Babel لترجمة الكود -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- مكتبات التصدير (Export Libraries) -->
+    <!-- Excel -->
+    <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+    <!-- PowerPoint -->
+    <script src="https://cdn.jsdelivr.net/gh/gitbrent/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+    <!-- PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- حفظ الملفات -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+
+    <!-- خط كايرو العربي -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Cairo', sans-serif; }
+        /* تخصيص شريط التمرير */
+        .custom-scrollbar::-webkit-scrollbar { width: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        /* تأثيرات الحركة */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in { animation: fadeIn 0.3s ease-out forwards; }
+        
+        /* إخفاء حاوية الـ PDF */
+        #pdf-container { position: absolute; left: -9999px; top: 0; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+    <div id="root"></div>
+    <div id="pdf-container"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- 1. تعريف الأيقونات (Icons) ---
+        const IconBase = ({ children, className, ...props }) => (<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>{children}</svg>);
+        const Plus = (p) => <IconBase {...p}><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></IconBase>;
+        const Trash2 = (p) => <IconBase {...p}><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></IconBase>;
+        const Edit2 = (p) => <IconBase {...p}><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></IconBase>;
+        const Check = (p) => <IconBase {...p}><polyline points="20 6 9 17 4 12"></polyline></IconBase>;
+        const XIcon = (p) => <IconBase {...p}><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></IconBase>;
+        const Save = (p) => <IconBase {...p}><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></IconBase>;
+        const FileText = (p) => <IconBase {...p}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></IconBase>;
+        const CheckSquare = (p) => <IconBase {...p}><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></IconBase>;
+        const ClipboardList = (p) => <IconBase {...p}><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><path d="M9 14h.01"></path><path d="M14 14h.01"></path><path d="M9 18h.01"></path><path d="M14 18h.01"></path><path d="M9 10h.01"></path><path d="M14 10h.01"></path></IconBase>;
+        const Archive = (p) => <IconBase {...p}><polyline points="21 8 21 21 3 21 3 8"></polyline><rect x="1" y="3" width="22" height="5"></rect><line x1="10" y1="12" x2="14" y2="12"></line></IconBase>;
+        const RotateCcw = (p) => <IconBase {...p}><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></IconBase>;
+        const Layout = (p) => <IconBase {...p}><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></IconBase>;
+        const FileBarChart = (p) => <IconBase {...p}><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path><polyline points="14 2 14 8 20 8"></polyline><path d="M12 18v-4"></path><path d="M8 18v-2"></path><path d="M16 18v-6"></path></IconBase>;
+        const Languages = (p) => <IconBase {...p}><path d="m5 8 6 6"></path><path d="m4 14 6-6 2-3"></path><path d="M2 5h12"></path><path d="M7 2h1"></path><path d="m22 22-5-10-5 10"></path><path d="M14 18h6"></path></IconBase>;
+        const Download = (p) => <IconBase {...p}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></IconBase>;
+        const Upload = (p) => <IconBase {...p}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></IconBase>;
+        const Settings = (p) => <IconBase {...p}><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></IconBase>;
+        const FileIcon = (p) => <IconBase {...p}><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><polyline points="13 2 13 9 20 9"></polyline></IconBase>;
+        const ChevronDown = (p) => <IconBase {...p}><polyline points="6 9 12 15 18 9"></polyline></IconBase>;
+
+        // --- 2. قاموس الترجمة ---
+        const translations = {
+            ar: {
+                appTitle: "Work Notes",
+                subtitle: "تنظيم المهام، التقارير، والملاحظات",
+                archiveTitle: "الأرشيف والسجلات",
+                archiveSubtitle: "سجل الأعمال المؤرشفة",
+                tabNotes: "الملاحظات",
+                tabTasks: "المهام",
+                tabReports: "التقارير",
+                newNote: "ملحوظة جديدة",
+                newTask: "تاسك جديد",
+                newReport: "تقرير جديد",
+                viewArchive: "الأرشيف",
+                backToWork: "مساحة العمل",
+                delete: "حذف",
+                restore: "استعادة",
+                archive: "أرشفة",
+                save: "حفظ",
+                edit: "تعديل",
+                done: "تم",
+                completed: "تم الانتهاء",
+                cancel: "تراجع",
+                confirm: "تأكيد الحذف",
+                cancelDelete: "إلغاء",
+                emptyNotes: "لا توجد ملاحظات حالياً.",
+                emptyTasks: "لا توجد مهام حالياً.",
+                emptyReports: "لا توجد تقارير محفوظة.",
+                emptyArchive: "الأرشيف فارغ.",
+                phNote: "اكتبي الملحوظة هنا...",
+                phTaskTitle: "عنوان المهمة...",
+                phTaskDetails: "تفاصيل المهمة...",
+                phReportTitle: "عنوان التقرير...",
+                phReportBody: "نص التقرير...",
+                confirmDeleteNote: "هل أنت متأكد من حذف هذه الملحوظة نهائياً؟",
+                confirmDeleteTask: "هل أنت متأكد من حذف هذه المهمة نهائياً؟",
+                confirmDeleteReport: "هل أنت متأكد من حذف هذا التقرير نهائياً؟",
+                noContent: "بدون محتوى...",
+                noTitle: "بدون عنوان",
+                date: "التاريخ",
+                backupTitle: "النسخ الاحتياطي وتصدير الملفات",
+                exportData: "تصدير جميع البيانات",
+                backupData: "تحميل نسخة احتياطية (JSON)",
+                importData: "استرجاع نسخة من الجهاز",
+                importAlert: "تحذير: استرجاع نسخة سيقوم باستبدال البيانات الحالية تماماً. هل تريدين المتابعة؟",
+                exportSuccess: "تم التحميل بنجاح.",
+                importSuccess: "تم استرجاع البيانات بنجاح!",
+                importError: "حدث خطأ أثناء قراءة الملف.",
+                exportAs: "تصدير كـ",
+                word: "ملف Word",
+                excel: "ملف Excel",
+                pdf: "ملف PDF",
+                pptx: "عرض PowerPoint",
+                chooseFormat: "اختاري الصيغة",
+            },
+            en: {
+                appTitle: "Work Notes",
+                subtitle: "Tasks, Reports, and Notes Manager",
+                archiveTitle: "Archive & Records",
+                archiveSubtitle: "Archived Items Log",
+                tabNotes: "Notes",
+                tabTasks: "Tasks",
+                tabReports: "Reports",
+                newNote: "New Note",
+                newTask: "New Task",
+                newReport: "New Report",
+                viewArchive: "Archive",
+                backToWork: "Workspace",
+                delete: "Delete",
+                restore: "Restore",
+                archive: "Archive",
+                save: "Save",
+                edit: "Edit",
+                done: "Done",
+                completed: "Completed",
+                cancel: "Undo",
+                confirm: "Confirm Delete",
+                cancelDelete: "Cancel",
+                emptyNotes: "No notes available.",
+                emptyTasks: "No tasks available.",
+                emptyReports: "No reports saved.",
+                emptyArchive: "Archive is empty.",
+                phNote: "Write your note here...",
+                phTaskTitle: "Task title...",
+                phTaskDetails: "Task details...",
+                phReportTitle: "Report title...",
+                phReportBody: "Report content...",
+                confirmDeleteNote: "Are you sure you want to delete this note?",
+                confirmDeleteTask: "Are you sure you want to delete this task?",
+                confirmDeleteReport: "Are you sure you want to delete this report?",
+                noContent: "No content...",
+                noTitle: "Untitled",
+                date: "Date",
+                backupTitle: "Backup & Export",
+                exportData: "Export All Data",
+                backupData: "Download Backup (JSON)",
+                importData: "Restore from Backup",
+                importAlert: "Warning: Restoring will overwrite all current data. Continue?",
+                exportSuccess: "Downloaded successfully.",
+                importSuccess: "Data restored successfully!",
+                importError: "Error reading file.",
+                exportAs: "Export As",
+                word: "Word Document",
+                excel: "Excel Sheet",
+                pdf: "PDF File",
+                pptx: "PowerPoint",
+                chooseFormat: "Choose Format",
+            }
+        };
+
+        const App = () => {
+            const [lang, setLang] = useState('ar');
+            const [activeTab, setActiveTab] = useState('tasks');
+            const [showArchive, setShowArchive] = useState(false);
+            
+            // حالة الحذف
+            const [itemToDelete, setItemToDelete] = useState(null); 
+            // حالة قائمة النسخ الاحتياطي
+            const [showBackupMenu, setShowBackupMenu] = useState(false);
+            // حالة قائمة التصدير
+            const [exportModal, setExportModal] = useState(null); 
+            
+            const fileInputRef = useRef(null);
+            const t = translations[lang];
+            const isRTL = lang === 'ar';
+
+            // --- 3. تحميل البيانات من LocalStorage ---
+            const loadData = (key) => {
+                try {
+                    const data = localStorage.getItem(key);
+                    return data ? JSON.parse(data) : [];
+                } catch (e) { return []; }
+            };
+
+            const [notes, setNotes] = useState(() => loadData('sara_notes_v3'));
+            const [tasks, setTasks] = useState(() => loadData('sara_tasks_v3'));
+            const [reports, setReports] = useState(() => loadData('sara_reports_v3'));
+
+            // --- 4. حفظ البيانات تلقائياً ---
+            useEffect(() => localStorage.setItem('sara_notes_v3', JSON.stringify(notes)), [notes]);
+            useEffect(() => localStorage.setItem('sara_tasks_v3', JSON.stringify(tasks)), [tasks]);
+            useEffect(() => localStorage.setItem('sara_reports_v3', JSON.stringify(reports)), [reports]);
+
+            // --- 5. دوال الإضافة والتعديل والحذف ---
+            const addNote = () => setNotes([{ id: Date.now(), content: '', isCompleted: false, isEditing: true, isArchived: false, date: new Date().toISOString() }, ...notes]);
+            const updateNote = (id, updates) => setNotes(prev => prev.map(n => n.id === id ? { ...n, ...updates } : n));
+
+            const addTask = () => setTasks([{ id: Date.now(), title: '', details: '', isCompleted: false, isEditing: true, isArchived: false, date: new Date().toISOString() }, ...tasks]);
+            const updateTask = (id, updates) => setTasks(prev => prev.map(task => task.id === id ? { ...task, ...updates } : task));
+
+            const addReport = () => setReports([{ id: Date.now(), title: '', body: '', isEditing: true, isArchived: false, date: new Date().toISOString() }, ...reports]);
+            const updateReport = (id, updates) => setReports(prev => prev.map(r => r.id === id ? { ...r, ...updates } : r));
+
+            const requestDelete = (type, id) => setItemToDelete({ type, id });
+            const confirmDelete = () => {
+                if (!itemToDelete) return;
+                const { type, id } = itemToDelete;
+                if (type === 'note') setNotes(prev => prev.filter(n => n.id !== id));
+                if (type === 'task') setTasks(prev => prev.filter(t => t.id !== id));
+                if (type === 'report') setReports(prev => prev.filter(r => r.id !== id));
+                setItemToDelete(null);
+            };
+
+            // --- 6. النسخ الاحتياطي (Backup/Restore) ---
+            const handleBackupJSON = () => {
+                const data = { notes, tasks, reports, version: 'v3', exportDate: new Date().toISOString() };
+                const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                saveAs(blob, `WorkNotes_Backup_${new Date().toISOString().split('T')[0]}.json`);
+            };
+
+            const handleImportClick = () => fileInputRef.current?.click();
+            const handleImportFile = (event) => {
+                const file = event.target.files[0];
+                if (!file) return;
+                if (!window.confirm(t.importAlert)) { event.target.value = ''; return; }
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const data = JSON.parse(e.target.result);
+                        if (data.notes) setNotes(data.notes);
+                        if (data.tasks) setTasks(data.tasks);
+                        if (data.reports) setReports(data.reports);
+                        alert(t.importSuccess);
+                        setShowBackupMenu(false);
+                    } catch (error) { alert(t.importError); }
+                };
+                reader.readAsText(file);
+                event.target.value = '';
+            };
+
+            // --- 7. دوال التصدير (Export) ---
+            const clean = (arr) => arr.map(item => ({ [t.date]: new Date(item.date).toLocaleDateString(lang==='ar'?'ar-EG':'en-US'), [t.title]: item.title||item.content||t.noTitle, [t.phTaskDetails]: item.details||item.body||item.content||"", [t.done]: item.isCompleted?t.done:"" }));
+            
+            const exportToExcel = (data, isAll) => {
+                const wb = XLSX.utils.book_new();
+                if (isAll) {
+                    if (data.tasks.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(clean(data.tasks)), t.tabTasks);
+                    if (data.reports.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(clean(data.reports)), t.tabReports);
+                    if (data.notes.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(clean(data.notes)), t.tabNotes);
+                } else XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(clean([data])), "Data");
+                XLSX.writeFile(wb, `WorkNotes_${Date.now()}.xlsx`);
+            };
+
+            const exportToPPTX = (data, isAll) => {
+                let pres = new PptxGenJS(); pres.rtlMode = isRTL;
+                const addItemSlide = (item, type) => {
+                    let slide = pres.addSlide();
+                    slide.addText(item.title||item.content||t.noTitle, { x:0.5, y:0.5, w:'90%', fontSize:24, bold:true, align:isRTL?'right':'left' });
+                    slide.addText(`${type} - ${item.isCompleted ? t.completed : ''}`, { x:0.5, y:1.2, fontSize:14, color:'888888', align:isRTL?'right':'left' });
+                    slide.addText(item.details||item.body||item.content||"", { x:0.5, y:1.8, w:'90%', h:'60%', fontSize:16, align:isRTL?'right':'left', valign:'top' });
+                };
+                if(isAll){ data.tasks.forEach(i=>addItemSlide(i, t.tabTasks)); data.reports.forEach(i=>addItemSlide(i, t.tabReports)); data.notes.forEach(i=>addItemSlide(i, t.tabNotes)); }
+                else addItemSlide(data, "Item");
+                pres.writeFile({ fileName: `WorkNotes_${Date.now()}.pptx` });
+            };
+
+            const exportToWord = (data, isAll) => {
+                let contentHTML = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'></head><body style="font-family:Arial;direction:${isRTL?'rtl':'ltr'};text-align:${isRTL?'right':'left'}">`;
+                const addItemHTML = (item, type) => `<div style="margin-bottom:20px;border-bottom:1px solid #ccc;padding-bottom:20px;"><h2>${item.title||item.content||t.noTitle} ${item.isCompleted ? `(${t.completed})` : ''}</h2><p style="color:#777">${type}</p><p style="white-space:pre-wrap">${(item.details||item.body||item.content||"").replace(/\n/g,'<br>')}</p></div>`;
+                if(isAll){ contentHTML+=`<h1>${t.appTitle}</h1>`; if(data.tasks.length){contentHTML+=`<h1>${t.tabTasks}</h1>`;data.tasks.forEach(i=>contentHTML+=addItemHTML(i,t.tabTasks));} if(data.reports.length){contentHTML+=`<h1>${t.tabReports}</h1>`;data.reports.forEach(i=>contentHTML+=addItemHTML(i,t.tabReports));} if(data.notes.length){contentHTML+=`<h1>${t.tabNotes}</h1>`;data.notes.forEach(i=>contentHTML+=addItemHTML(i,t.tabNotes));} }
+                else contentHTML+=addItemHTML(data, "");
+                contentHTML+="</body></html>";
+                saveAs(new Blob(['\ufeff', contentHTML], {type:'application/msword'}), `WorkNotes_${Date.now()}.doc`);
+            };
+
+            const exportToPDF = (data, isAll) => {
+                const container = document.createElement('div'); container.style.padding='20px'; container.style.direction=isRTL?'rtl':'ltr'; container.style.textAlign=isRTL?'right':'left'; container.style.fontFamily='Cairo, sans-serif';
+                const addItemDOM = (item, type) => {
+                    const div = document.createElement('div'); div.style.marginBottom='20px'; div.style.borderBottom='1px solid #eee';
+                    div.innerHTML = `<h3 style="color:${item.isCompleted?'green':'#333'}">${item.title||item.content||t.noTitle} ${item.isCompleted?`[${t.completed}]`:''}</h3><div style="font-size:12px;color:#888;margin-bottom:10px">${type}</div><p style="font-size:14px;white-space:pre-wrap;color:#555">${item.details||item.body||item.content||""}</p>`;
+                    return div;
+                };
+                if(isAll){ 
+                    const h1=document.createElement('h1');h1.textContent=t.appTitle;h1.style.textAlign='center';container.appendChild(h1);
+                    if(data.tasks.length){const h=document.createElement('h2');h.textContent=t.tabTasks;container.appendChild(h);data.tasks.forEach(i=>container.appendChild(addItemDOM(i,t.tabTasks)));}
+                    if(data.reports.length){const h=document.createElement('h2');h.textContent=t.tabReports;container.appendChild(h);data.reports.forEach(i=>container.appendChild(addItemDOM(i,t.tabReports)));}
+                    if(data.notes.length){const h=document.createElement('h2');h.textContent=t.tabNotes;container.appendChild(h);data.notes.forEach(i=>container.appendChild(addItemDOM(i,t.tabNotes)));}
+                } else container.appendChild(addItemDOM(data, ""));
+                const pdfHidden = document.getElementById('pdf-container'); pdfHidden.innerHTML=''; pdfHidden.appendChild(container);
+                html2pdf().set({ margin:10, filename:`WorkNotes_${Date.now()}.pdf`, image:{type:'jpeg',quality:0.98}, html2canvas:{scale:2}, jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}).from(container).save().then(()=>pdfHidden.innerHTML='');
+            };
+
+            const processExport = (format) => {
+                if (!exportModal) return;
+                const { type, data } = exportModal;
+                const isAll = type === 'all';
+                if (format === 'excel') exportToExcel(data, isAll);
+                if (format === 'word') exportToWord(data, isAll);
+                if (format === 'pptx') exportToPPTX(data, isAll);
+                if (format === 'pdf') exportToPDF(data, isAll);
+                setExportModal(null); setShowBackupMenu(false);
+            };
+
+            // --- 8. تصفية العرض (حالي/أرشيف) ---
+            const filteredNotes = notes.filter(n => showArchive ? n.isArchived : !n.isArchived);
+            const filteredTasks = tasks.filter(t => showArchive ? t.isArchived : !t.isArchived);
+            const filteredReports = reports.filter(r => showArchive ? r.isArchived : !r.isArchived);
+
+            return (
+                <div className={`min-h-screen font-sans transition-colors duration-300 ${showArchive ? 'bg-slate-200' : 'bg-slate-50'}`} dir={isRTL ? "rtl" : "ltr"}>
+                    
+                    {/* نوافذ منبثقة (Modals) */}
+                    
+                    {/* نافذة الحذف */}
+                    {itemToDelete && (
+                        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4 animate-fade-in">
+                            <div className="bg-white rounded-2xl shadow-2xl p-6 max-w-md w-full border border-red-100">
+                                <div className="flex flex-col items-center text-center gap-4">
+                                    <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center text-red-600 mb-2"><Trash2 className="w-8 h-8" /></div>
+                                    <h3 className="text-xl font-bold text-slate-800">{t.delete}</h3>
+                                    <p className="text-slate-600">{itemToDelete.type === 'note' && t.confirmDeleteNote}{itemToDelete.type === 'task' && t.confirmDeleteTask}{itemToDelete.type === 'report' && t.confirmDeleteReport}</p>
+                                    <div className="flex gap-3 w-full mt-4">
+                                        <button onClick={() => setItemToDelete(null)} className="flex-1 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold hover:bg-slate-200">{t.cancelDelete}</button>
+                                        <button onClick={confirmDelete} className="flex-1 py-3 rounded-xl bg-red-600 text-white font-bold hover:bg-red-700 shadow-lg">{t.confirm}</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* نافذة اختيار صيغة التصدير */}
+                    {exportModal && (
+                        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9995] flex items-center justify-center p-4 animate-fade-in">
+                            <div className="bg-white rounded-2xl shadow-2xl p-6 max-w-sm w-full relative">
+                                <button onClick={() => setExportModal(null)} className="absolute top-4 left-4 text-slate-400 hover:text-slate-600"><XIcon className="w-6 h-6" /></button>
+                                <h3 className="text-xl font-bold text-slate-800 mb-6 text-center">{t.chooseFormat}</h3>
+                                <div className="grid grid-cols-2 gap-3">
+                                    <button onClick={() => processExport('word')} className="flex flex-col items-center justify-center p-4 bg-blue-50 hover:bg-blue-100 rounded-xl transition border border-blue-200"><FileText className="w-8 h-8 text-blue-600 mb-2" /><span className="font-bold text-blue-800 text-sm">Word</span></button>
+                                    <button onClick={() => processExport('excel')} className="flex flex-col items-center justify-center p-4 bg-green-50 hover:bg-green-100 rounded-xl transition border border-green-200"><FileBarChart className="w-8 h-8 text-green-600 mb-2" /><span className="font-bold text-green-800 text-sm">Excel</span></button>
+                                    <button onClick={() => processExport('pdf')} className="flex flex-col items-center justify-center p-4 bg-red-50 hover:bg-red-100 rounded-xl transition border border-red-200"><FileIcon className="w-8 h-8 text-red-600 mb-2" /><span className="font-bold text-red-800 text-sm">PDF</span></button>
+                                    <button onClick={() => processExport('pptx')} className="flex flex-col items-center justify-center p-4 bg-orange-50 hover:bg-orange-100 rounded-xl transition border border-orange-200"><Layout className="w-8 h-8 text-orange-600 mb-2" /><span className="font-bold text-orange-800 text-sm">PPTX</span></button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* قائمة الإعدادات والنسخ الاحتياطي */}
+                    {showBackupMenu && (
+                        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9990] flex items-center justify-center p-4 animate-fade-in">
+                            <div className="bg-white rounded-2xl shadow-2xl p-6 max-w-sm w-full relative">
+                                <button onClick={() => setShowBackupMenu(false)} className="absolute top-4 left-4 text-slate-400 hover:text-slate-600"><XIcon className="w-6 h-6" /></button>
+                                <h3 className="text-lg font-bold text-slate-800 mb-6 flex items-center gap-2 border-b pb-3"><IconBase className="w-6 h-6 text-teal-600"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></IconBase>{t.backupTitle}</h3>
+                                <div className="space-y-4">
+                                    <button onClick={() => setExportModal({ type: 'all', data: { tasks, notes, reports } })} className="w-full flex items-center gap-3 p-4 bg-indigo-50 border border-indigo-200 rounded-xl hover:bg-indigo-100 transition text-indigo-800 font-bold"><Download className="w-6 h-6" />{t.exportData}<span className="text-xs bg-indigo-200 px-2 py-1 rounded text-indigo-900">PDF/Word/Excel</span></button>
+                                    <div className="h-px bg-slate-100 my-2"></div>
+                                    <button onClick={handleBackupJSON} className="w-full flex items-center gap-3 p-3 bg-slate-50 border border-slate-200 rounded-xl hover:bg-slate-100 transition text-slate-700 text-sm font-bold"><FileIcon className="w-5 h-5" />{t.backupData}</button>
+                                    <div className="relative"><input type="file" ref={fileInputRef} onChange={handleImportFile} accept=".json" className="hidden" /><button onClick={handleImportClick} className="w-full flex items-center gap-3 p-3 bg-slate-50 border border-slate-200 rounded-xl hover:bg-slate-100 transition text-slate-700 text-sm font-bold"><Upload className="w-5 h-5" />{t.importData}</button></div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* الهيدر (الشريط العلوي) */}
+                    <header className={`p-4 md:p-6 shadow-lg transition-colors duration-300 ${showArchive ? 'bg-slate-800' : 'bg-teal-700'} text-white`}>
+                        <div className="container mx-auto">
+                            <div className="flex flex-col lg:flex-row items-center justify-between gap-4 mb-6">
+                                <div className="flex items-center gap-4 w-full lg:w-auto">
+                                    <div className={`p-3 rounded-full ${showArchive ? 'bg-slate-700' : 'bg-teal-800'}`}>{showArchive ? <Archive className="w-8 h-8" /> : <ClipboardList className="w-8 h-8" />}</div>
+                                    <div><h1 className="text-2xl md:text-3xl font-bold">{showArchive ? t.archiveTitle : t.appTitle}</h1><p className={`text-sm md:text-base ${showArchive ? 'text-slate-400' : 'text-teal-200'}`}>{showArchive ? t.archiveSubtitle : t.subtitle}</p></div>
+                                </div>
+                                <div className="flex flex-wrap items-center justify-center gap-3 w-full lg:w-auto">
+                                    <button onClick={() => setShowBackupMenu(true)} className="flex items-center gap-2 bg-white/20 hover:bg-white/30 px-4 py-2 rounded-full backdrop-blur-sm transition"><IconBase className="w-5 h-5"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></IconBase><span className="hidden md:inline font-bold">{t.save} / {t.restore}</span></button>
+                                    <button onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} className="flex items-center gap-2 bg-white/10 hover:bg-white/20 px-4 py-2 rounded-full backdrop-blur-sm transition"><Languages className="w-4 h-4" /><span className="font-bold">{lang === 'ar' ? 'En' : 'عربي'}</span></button>
+                                    <button onClick={() => setShowArchive(!showArchive)} className={`flex items-center gap-2 px-5 py-2 rounded-full font-bold shadow-md transition transform hover:scale-105 ${showArchive ? 'bg-teal-500 hover:bg-teal-400 text-white' : 'bg-slate-900 hover:bg-slate-800 text-white'}`}>{showArchive ? <><Layout className="w-4 h-4" /> {t.backToWork}</> : <><Archive className="w-4 h-4" /> {t.viewArchive}</>}</button>
+                                </div>
+                            </div>
+                            <div className="flex justify-center md:justify-start gap-2 md:gap-4 overflow-x-auto pb-2 md:pb-0">
+                                {[{ id: 'tasks', label: t.tabTasks, icon: CheckSquare }, { id: 'reports', label: t.tabReports, icon: FileBarChart }, { id: 'notes', label: t.tabNotes, icon: FileText }].map(tab => (
+                                    <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`flex items-center gap-2 px-6 py-3 rounded-t-xl font-bold transition-all text-sm md:text-base ${activeTab === tab.id ? 'bg-slate-50 text-slate-800 shadow-inner translate-y-1' : 'bg-white/10 text-white hover:bg-white/20'}`}><tab.icon className="w-4 h-4 md:w-5 md:h-5" /> {tab.label}</button>
+                                ))}
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* المحتوى الرئيسي */}
+                    <main className="container mx-auto p-4 md:p-8 min-h-[600px]">
+                        
+                        {/* 1. قسم التاسكات (Tasks) */}
+                        {activeTab === 'tasks' && (
+                            <div className="animate-fade-in space-y-6">
+                                <div className="flex justify-between items-center border-b pb-4 border-slate-200">
+                                    <h2 className="text-2xl font-bold text-teal-800 flex items-center gap-2"><CheckSquare className="w-6 h-6" /> {t.tabTasks}</h2>
+                                    {!showArchive && <button onClick={addTask} className="bg-teal-600 hover:bg-teal-700 text-white px-5 py-2 rounded-lg flex items-center gap-2 shadow-sm font-bold"><Plus className="w-5 h-5" /> {t.newTask}</button>}
+                                </div>
+                                <div className="grid grid-cols-1 gap-4">
+                                    {filteredTasks.length === 0 && <EmptyState text={showArchive ? t.emptyArchive : t.emptyTasks} icon={CheckSquare} />}
+                                    {filteredTasks.map(task => (
+                                        <div key={task.id} className={`bg-white rounded-xl border-l-4 shadow-sm hover:shadow-md transition-all p-4 ${task.isCompleted ? 'border-green-500 bg-slate-100 opacity-80' : 'border-teal-600'}`}>
+                                            {task.isCompleted && <div className="mb-2 text-xs font-bold text-green-600 flex items-center gap-1"><Check className="w-4 h-4" /> {t.completed}</div>}
+                                            <div className="flex flex-col md:flex-row items-start justify-between gap-4">
+                                                <div className="flex-1 w-full space-y-2">
+                                                    {task.isEditing && !showArchive ? (
+                                                        <>
+                                                            <input type="text" className="w-full p-2 text-lg font-bold border border-slate-300 rounded focus:ring-2 focus:ring-teal-500 outline-none" value={task.title} placeholder={t.phTaskTitle} onChange={(e) => updateTask(task.id, { title: e.target.value })} />
+                                                            <textarea className="w-full p-2 border border-slate-300 rounded focus:ring-2 focus:ring-teal-500 outline-none min-h-[80px]" value={task.details} placeholder={t.phTaskDetails} onChange={(e) => updateTask(task.id, { details: e.target.value })} />
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <div className="flex items-center gap-2">
+                                                                <h3 className={`text-lg font-bold ${task.isCompleted ? 'line-through text-slate-500' : 'text-slate-800'}`}>{task.title || <span className="text-slate-400 italic">{t.noTitle}</span>}</h3>
+                                                            </div>
+                                                            <p className="text-slate-600 whitespace-pre-wrap text-sm">{task.details}</p>
+                                                            <p className="text-xs text-slate-400 pt-2">{new Date(task.date).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US')}</p>
+                                                        </>
+                                                    )}
+                                                </div>
+                                                <div className="flex flex-row md:flex-col gap-2 w-full md:w-auto justify-end">
+                                                    <ActionButtons isEditing={task.isEditing} isCompleted={task.isCompleted} isReport={false} onEdit={() => updateTask(task.id, { isEditing: !task.isEditing })} onComplete={() => updateTask(task.id, { isCompleted: !task.isCompleted })} onArchive={() => updateTask(task.id, { isArchived: !task.isArchived })} onDelete={() => requestDelete('task', task.id)} onExport={() => setExportModal({ type: 'single', data: task })} showArchive={showArchive} t={t} />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                        
+                        {/* 2. قسم التقارير (Reports) */}
+                        {activeTab === 'reports' && (
+                            <div className="animate-fade-in space-y-6">
+                                <div className="flex justify-between items-center border-b pb-4 border-slate-200">
+                                    <h2 className="text-2xl font-bold text-indigo-800 flex items-center gap-2"><FileBarChart className="w-6 h-6" /> {t.tabReports}</h2>
+                                    {!showArchive && <button onClick={addReport} className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-lg flex items-center gap-2 shadow-sm font-bold"><Plus className="w-5 h-5" /> {t.newReport}</button>}
+                                </div>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    {filteredReports.length === 0 && <div className="col-span-full"><EmptyState text={showArchive ? t.emptyArchive : t.emptyReports} icon={FileBarChart} /></div>}
+                                    {filteredReports.map(report => (
+                                        <div key={report.id} className={`bg-white rounded-xl shadow-md border flex flex-col h-full hover:shadow-lg transition-shadow ${report.isCompleted ? 'border-green-500 bg-slate-50' : 'border-slate-200'}`}>
+                                            <div className={`p-4 border-b flex justify-between items-start rounded-t-xl ${report.isCompleted ? 'bg-green-50 border-green-200' : 'bg-indigo-50 border-indigo-100'}`}>
+                                                {report.isEditing && !showArchive ? (
+                                                    <input className="w-full font-bold text-lg bg-white border border-indigo-200 rounded p-1 outline-none focus:ring-2 focus:ring-indigo-400" value={report.title} placeholder={t.phReportTitle} onChange={(e) => updateReport(report.id, { title: e.target.value })} />
+                                                ) : (
+                                                    <div className="w-full">
+                                                        {report.isCompleted && <div className="mb-1 text-xs font-bold text-green-600 flex items-center gap-1"><Check className="w-3 h-3" /> {t.completed}</div>}
+                                                        <h3 className={`font-bold text-lg ${report.isCompleted ? 'text-slate-500 line-through' : 'text-indigo-900'}`}>{report.title || t.noTitle}</h3>
+                                                        <p className="text-xs text-indigo-400 mt-1">{new Date(report.date).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US')}</p>
+                                                    </div>
+                                                )}
+                                            </div>
+                                            <div className="p-4 flex-1">
+                                                {report.isEditing && !showArchive ? (
+                                                    <textarea className="w-full h-full min-h-[200px] p-2 border border-slate-200 rounded resize-none focus:ring-2 focus:ring-indigo-400 outline-none" value={report.body} placeholder={t.phReportBody} onChange={(e) => updateReport(report.id, { body: e.target.value })} />
+                                                ) : (
+                                                    <div className={`prose prose-sm max-w-none whitespace-pre-wrap ${report.isCompleted ? 'text-slate-400' : 'text-slate-700'}`}>{report.body || <span className="text-slate-300 italic">{t.noContent}</span>}</div>
+                                                )}
+                                            </div>
+                                            <div className="p-3 bg-slate-50 border-t flex justify-end gap-2 rounded-b-xl">
+                                                <ActionButtons isEditing={report.isEditing} isCompleted={report.isCompleted} isReport={true} onEdit={() => updateReport(report.id, { isEditing: !report.isEditing })} onComplete={() => updateReport(report.id, { isCompleted: !report.isCompleted })} onArchive={() => updateReport(report.id, { isArchived: !report.isArchived })} onDelete={() => requestDelete('report', report.id)} onExport={() => setExportModal({ type: 'single', data: report })} showArchive={showArchive} t={t} />
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                        
+                        {/* 3. قسم الملاحظات (Notes) */}
+                        {activeTab === 'notes' && (
+                            <div className="animate-fade-in space-y-6">
+                                <div className="flex justify-between items-center border-b pb-4 border-slate-200">
+                                    <h2 className="text-2xl font-bold text-amber-700 flex items-center gap-2"><FileText className="w-6 h-6" /> {t.tabNotes}</h2>
+                                    {!showArchive && <button onClick={addNote} className="bg-amber-500 hover:bg-amber-600 text-white px-5 py-2 rounded-lg flex items-center gap-2 shadow-sm font-bold"><Plus className="w-5 h-5" /> {t.newNote}</button>}
+                                </div>
+                                <div className="columns-1 md:columns-2 lg:columns-3 gap-4 space-y-4">
+                                    {filteredNotes.length === 0 && <EmptyState text={showArchive ? t.emptyArchive : t.emptyNotes} icon={FileText} />}
+                                    {filteredNotes.map(note => (
+                                        <div key={note.id} className={`break-inside-avoid rounded-xl p-4 shadow-sm border transition-all hover:shadow-md ${note.isCompleted ? 'bg-slate-100 border-green-500' : 'bg-yellow-50 border-yellow-200'}`}>
+                                            {note.isCompleted && <div className="mb-2 text-xs font-bold text-green-600 flex items-center gap-1"><Check className="w-4 h-4" /> {t.completed}</div>}
+                                            <div className="flex flex-col gap-3">
+                                                {note.isEditing && !showArchive ? (
+                                                    <textarea autoFocus className="w-full bg-white p-2 rounded border border-yellow-300 focus:ring-2 focus:ring-amber-400 outline-none min-h-[100px]" value={note.content} placeholder={t.phNote} onChange={(e) => updateNote(note.id, { content: e.target.value })} />
+                                                ) : (
+                                                    <p className={`whitespace-pre-wrap text-lg ${note.isCompleted ? 'line-through text-slate-400' : 'text-slate-800'}`}>{note.content || <span className="text-slate-300 italic">{t.noContent}</span>}</p>
+                                                )}
+                                                <div className="flex items-center justify-between pt-2 border-t border-black/5">
+                                                    <span className="text-xs text-slate-400">{new Date(note.date).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US')}</span>
+                                                    <div className="flex gap-2">
+                                                        <ActionButtons isEditing={note.isEditing} isCompleted={note.isCompleted} isReport={false} onEdit={() => updateNote(note.id, { isEditing: !note.isEditing })} onComplete={() => updateNote(note.id, { isCompleted: !note.isCompleted })} onArchive={() => updateNote(note.id, { isArchived: !note.isArchived })} onDelete={() => requestDelete('note', note.id)} onExport={() => setExportModal({ type: 'single', data: note })} showArchive={showArchive} t={t} />
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </main>
+                </div>
+            );
+        };
+
+        const EmptyState = ({ text, icon: Icon }) => (
+            <div className="flex flex-col items-center justify-center py-20 text-slate-400">
+                <Icon className="w-16 h-16 mb-4 opacity-20" />
+                <p className="text-lg">{text}</p>
+            </div>
+        );
+
+        const ActionButtons = ({ isEditing, isCompleted, isReport, onEdit, onDelete, onComplete, onArchive, onExport, showArchive, t }) => {
+            const btnClass = "p-2 rounded-lg transition-all duration-200 flex items-center justify-center shadow-sm active:scale-95";
+            const ExportBtn = () => !isEditing && !showArchive && (
+                <button type="button" onClick={onExport} className={`${btnClass} bg-slate-100 text-slate-600 hover:bg-slate-200`} title={t.exportAs}><ChevronDown className="w-4 h-4" /></button>
+            );
+
+            if (showArchive) {
+                return (
+                    <>
+                        <button type="button" onClick={onArchive} className={`${btnClass} bg-teal-100 text-teal-700 hover:bg-teal-200`} title={t.restore}><RotateCcw className="w-4 h-4" /></button>
+                        <button type="button" onClick={onDelete} className={`${btnClass} bg-red-100 text-red-600 hover:bg-red-200`} title={t.delete}><Trash2 className="w-4 h-4" /></button>
+                    </>
+                );
+            }
+            return (
+                <>
+                    {isEditing ? (
+                        <button type="button" onClick={onEdit} className={`${btnClass} bg-green-500 text-white hover:bg-green-600 px-4`} title={t.save}><Save className="w-4 h-4" /></button>
+                    ) : (
+                        <>
+                            {/* زر تم (يعمل للكل الآن) */}
+                            <button type="button" onClick={onComplete} className={`${btnClass} ${isCompleted ? 'bg-slate-200 text-slate-600' : 'bg-green-100 text-green-600 hover:bg-green-200'}`} title={isCompleted ? t.cancel : t.done}>{isCompleted ? <XIcon className="w-4 h-4" /> : <Check className="w-4 h-4" />}</button>
+
+                            {(isCompleted) && (
+                                <button type="button" onClick={onArchive} className={`${btnClass} bg-slate-700 text-white hover:bg-slate-800`} title={t.archive}><Archive className="w-4 h-4" /></button>
+                            )}
+                            {!isCompleted && (
+                                <button type="button" onClick={onEdit} className={`${btnClass} bg-blue-100 text-blue-600 hover:bg-blue-200`} title={t.edit}><Edit2 className="w-4 h-4" /></button>
+                            )}
+                            <ExportBtn />
+                        </>
+                    )}
+                    <button type="button" onClick={onDelete} className={`${btnClass} bg-red-100 text-red-600 hover:bg-red-200 ml-1`} title={t.delete}><Trash2 className="w-4 h-4" /></button>
+                </>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
